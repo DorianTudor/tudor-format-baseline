@@ -36,7 +36,10 @@ try {
     # is the user's choice to verify here, at low priority, when the build PC is down.
     $remoteHelper = Join-Path $HOME 'Documents\Tudor Tools\ssh-testing-verifying-connection\Invoke-RemoteVerify.ps1'
     $runner = 'this PC'
-    if ($env:TUDOR_REMOTE_VERIFY_ACTIVE -ne '1' -and $env:TUDOR_VERIFY_LOCAL -ne '1' -and (Test-Path -LiteralPath $remoteHelper -PathType Leaf)) {
+    if ($env:TUDOR_REMOTE_VERIFY_ACTIVE -ne '1' -and $env:TUDOR_VERIFY_LOCAL -ne '1' -and -not (Test-Path -LiteralPath $remoteHelper -PathType Leaf)) {
+        throw "Build PC helper not found at $remoteHelper, so nothing was verified. Install ssh-testing-verifying-connection there, or set TUDOR_VERIFY_LOCAL=1 to verify on this PC."
+    }
+    if ($env:TUDOR_REMOTE_VERIFY_ACTIVE -ne '1' -and $env:TUDOR_VERIFY_LOCAL -ne '1') {
         & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $remoteHelper -RepoRoot $root -Sha $ExpectedHead
         if ($LASTEXITCODE -eq 75) { throw 'Build PC unavailable, so nothing was verified. Retry, or set TUDOR_VERIFY_LOCAL=1 to verify on this PC.' }
         if ($LASTEXITCODE -ne 0) { throw "Build PC verification failed with exit code $LASTEXITCODE." }
