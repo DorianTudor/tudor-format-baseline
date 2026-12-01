@@ -80,7 +80,6 @@ if [ -n "$(git status --porcelain=v1 -uall)" ]; then
   exit 1
 fi
 
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/verify-before-push.ps1 -ExpectedHead "$verify_sha"
 # why: the push gate is TypeScript that Node runs directly, which needs Node 24.3 or later.
 case "$(node --version 2>/dev/null)" in
   v24.[3-9].* | v24.[1-9][0-9].*) ;;
@@ -89,4 +88,5 @@ case "$(node --version 2>/dev/null)" in
     exit 1
     ;;
 esac
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/verify-before-push.ps1 -ExpectedHead "$verify_sha"
 node scripts/claude-review-before-push.mts "$verify_remote_sha" "$verify_sha" refs/heads/staging
