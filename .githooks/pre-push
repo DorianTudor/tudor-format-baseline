@@ -80,7 +80,7 @@ if [ -n "$(git status --porcelain=v1 -uall)" ]; then
   exit 1
 fi
 
-# why: the push gate is TypeScript that Node runs directly, which needs Node 24.3 or later.
+# why: the push gate is TypeScript that Node runs directly, which needs Node 24.3 or later; claude-review-gate supports 24.x only (engines >=24.3 <25), so other majors stop here too.
 case "$(node --version 2>/dev/null)" in
   v24.[3-9].* | v24.[1-9][0-9].*) ;;
   *)
