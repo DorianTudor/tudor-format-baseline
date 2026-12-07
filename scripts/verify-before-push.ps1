@@ -10,6 +10,15 @@ function Invoke-VerificationStep {
     if ($LASTEXITCODE -ne 0) { throw "$Name failed with exit code $LASTEXITCODE." }
 }
 
+function Assert-RuntimeVersion {
+    param([string]$Name, [string]$Executable, [string]$Argument, [string]$Pattern)
+    Write-Host "LOCAL VERIFY: $Name runtime" -ForegroundColor Cyan
+    # why: some runtimes print their version to stderr, which Windows PowerShell turns into a terminating error under 'Stop'.
+    $ErrorActionPreference = 'Continue'
+    $reported = (& $Executable $Argument 2>&1 | ForEach-Object { "$_" }) -join ' '
+    if ($reported -notmatch $Pattern) { throw "This push check needs $Name, but '$Executable $Argument' reported: $reported" }
+}
+
 if ($ExpectedHead -notmatch '^[0-9a-fA-F]{40}$') { throw 'ExpectedHead must be a full Git commit SHA.' }
 $root = (& git rev-parse --show-toplevel).Trim()
 if ($LASTEXITCODE -ne 0) { throw 'Could not resolve the repository root.' }
@@ -47,6 +56,7 @@ try {
     }
     else {
         if ($env:TUDOR_VERIFY_LOCAL -eq '1') { [System.Diagnostics.Process]::GetCurrentProcess().PriorityClass = 'BelowNormal' }
+        Assert-RuntimeVersion 'Node.js 26.14 or later' 'node' '--version' '^v26\.(1[4-9]|[2-9][0-9]|[1-9][0-9]{2,})\.'
         Invoke-VerificationStep 'Baseline check' $suite
     }
 
