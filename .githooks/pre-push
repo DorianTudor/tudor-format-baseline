@@ -48,7 +48,7 @@ while read local_ref local_sha remote_ref remote_sha; do
       fi
       ;;
     refs/notes/claude-review)
-      # why: the push gate shares its records from inside this hook; they hold no code to verify.
+      # why: the push gate's background sharer pushes its records here; they hold no code to verify.
       zero="0000000000000000000000000000000000000000"
       # why: a fast-forward can still drop one commit's record, so compare the commits that have a
       # record on each side; paths without "/" ignore git moving notes into fan-out folders.
@@ -80,5 +80,13 @@ if [ -n "$(git status --porcelain=v1 -uall)" ]; then
   exit 1
 fi
 
+# why: the push gate is TypeScript that Node runs directly, so Node must be in the range `engines` allows in claude-review-gate's package.json.
+case "$(node --version 2>/dev/null)" in
+  v26.1[4-9].* | v26.[2-9][0-9].* | v26.[1-9][0-9][0-9]*) ;;
+  *)
+    echo "The push gate needs Node 26.14 or later (26.x); node --version reports: $(node --version 2>&1)." >&2
+    exit 1
+    ;;
+esac
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/verify-before-push.ps1 -ExpectedHead "$verify_sha"
-node scripts/claude-review-before-push.mjs "$verify_remote_sha" "$verify_sha" refs/heads/staging
+node scripts/claude-review-before-push.mts "$verify_remote_sha" "$verify_sha" refs/heads/staging

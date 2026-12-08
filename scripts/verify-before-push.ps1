@@ -10,6 +10,15 @@ function Invoke-VerificationStep {
     if ($LASTEXITCODE -ne 0) { throw "$Name failed with exit code $LASTEXITCODE." }
 }
 
+function Assert-RuntimeVersion {
+    param([string]$Name, [string]$Executable, [string]$Argument, [string]$Pattern)
+    Write-Host "LOCAL VERIFY: $Name runtime" -ForegroundColor Cyan
+    # why: some runtimes print their version to stderr, which Windows PowerShell turns into a terminating error under 'Stop'.
+    $ErrorActionPreference = 'Continue'
+    $reported = (& $Executable $Argument 2>&1 | ForEach-Object { "$_" }) -join ' '
+    if ($reported -notmatch $Pattern) { throw "This push check needs $Name, but '$Executable $Argument' reported: $reported" }
+}
+
 if ($ExpectedHead -notmatch '^[0-9a-fA-F]{40}$') { throw 'ExpectedHead must be a full Git commit SHA.' }
 $root = (& git rev-parse --show-toplevel).Trim()
 if ($LASTEXITCODE -ne 0) { throw 'Could not resolve the repository root.' }
@@ -36,7 +45,10 @@ try {
     # is the user's choice to verify here, at low priority, when the build PC is down.
     $remoteHelper = Join-Path $HOME 'Documents\Tudor Tools\ssh-testing-verifying-connection\Invoke-RemoteVerify.ps1'
     $runner = 'this PC'
-    if ($env:TUDOR_REMOTE_VERIFY_ACTIVE -ne '1' -and $env:TUDOR_VERIFY_LOCAL -ne '1' -and (Test-Path -LiteralPath $remoteHelper -PathType Leaf)) {
+    if ($env:TUDOR_REMOTE_VERIFY_ACTIVE -ne '1' -and $env:TUDOR_VERIFY_LOCAL -ne '1' -and -not (Test-Path -LiteralPath $remoteHelper -PathType Leaf)) {
+        throw "Build PC helper not found at $remoteHelper, so nothing was verified. Install ssh-testing-verifying-connection there, or set TUDOR_VERIFY_LOCAL=1 to verify on this PC."
+    }
+    if ($env:TUDOR_REMOTE_VERIFY_ACTIVE -ne '1' -and $env:TUDOR_VERIFY_LOCAL -ne '1') {
         & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $remoteHelper -RepoRoot $root -Sha $ExpectedHead
         if ($LASTEXITCODE -eq 75) { throw 'Build PC unavailable, so nothing was verified. Retry, or set TUDOR_VERIFY_LOCAL=1 to verify on this PC.' }
         if ($LASTEXITCODE -ne 0) { throw "Build PC verification failed with exit code $LASTEXITCODE." }
@@ -44,6 +56,7 @@ try {
     }
     else {
         if ($env:TUDOR_VERIFY_LOCAL -eq '1') { [System.Diagnostics.Process]::GetCurrentProcess().PriorityClass = 'BelowNormal' }
+        Assert-RuntimeVersion 'Node.js 26.14 or later' 'node' '--version' '^v26\.(1[4-9]|[2-9][0-9]|[1-9][0-9]{2,})\.'
         Invoke-VerificationStep 'Baseline check' $suite
     }
 
