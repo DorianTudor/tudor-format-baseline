@@ -28,7 +28,7 @@ jobs:
             exit 1
           fi
 
-      - name: Formatting and versions (the same check as the pre-push hook)
+      - name: Formatting, versions and probe tests (the same check as the pre-push hook)
         run: |
           npm ci --no-audit --no-fund
           npm run check

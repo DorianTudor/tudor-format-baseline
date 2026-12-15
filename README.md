@@ -19,6 +19,7 @@ The workflow fails if any of these is true:
 - `.prettierrc.json` is not byte-identical to this repo's copy at the same tag.
 - The marked block in `.prettierignore` or `.gitattributes` differs from this repo's copy.
 - Any other Prettier config exists: `.prettierrc` in another format or folder, `prettier.config.*`, or a `"prettier"` key in a `package.json`.
+- A tracked `package.json` cannot be read as a JSON object. A leading UTF-8 BOM is allowed. In `full` mode, an unreadable root `package.json` is reported this way, not as a version mismatch.
 - In `full` mode, the root `package.json` does not pin `prettier` in `devDependencies` to exactly the baseline version.
 - `prettier --check` fails.
   - `full` mode runs the baseline's Prettier version on the whole repository, without installing its dependencies, so private packages need no registry token.
@@ -72,7 +73,7 @@ This repo uses the shared Tudor Prettier baseline (`DorianTudor/tudor-format-bas
 
 - Develop on `staging`. `main` changes only through a pull request from `staging`.
 - To release, push an annotated `vX.Y.Z` tag on a commit already on `origin/main`. The tag name must equal `BASELINE_VERSION` in that commit's workflow. The hook refuses any other tag, and refuses to delete or move a tag.
-- Check: `npm run check`, which runs Prettier and confirms the versions agree. The pre-push hook (`.githooks/pre-push`) runs it on the build PC, then runs the Claude push gate. Keep `git config core.hooksPath .githooks`.
+- Check: `npm run check`, which runs Prettier, confirms the versions agree and runs the package.json probe tests. The pre-push hook (`.githooks/pre-push`) runs it on the build PC, then runs the Claude push gate. Keep `git config core.hooksPath .githooks`.
 
 ## Changing the baseline
 

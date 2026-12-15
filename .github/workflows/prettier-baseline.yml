@@ -69,16 +69,20 @@ jobs:
           others=$(git ls-files | grep -E '(^|/)(\.prettierrc(\.[^/]+)?|prettier\.config\.[^/]+)$' | grep -vxF '.prettierrc.json' || true)
           if [ -n "$others" ]; then error "Other Prettier configs are not allowed: $(echo $others)"; fi
 
+          root_readable=1
           while IFS= read -r -d '' pkg; do
-            if ! node -e 'const j = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")); process.exit(Object.hasOwn(j, "prettier") ? 1 : 0)' "$pkg"; then
-              error "$pkg has a \"prettier\" key; the baseline .prettierrc.json is the only config"
-            fi
+            node -e 'try { const j = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8").replace(/^\uFEFF/, "")); if (j === null || typeof j !== "object" || Array.isArray(j)) process.exit(2); process.exit(Object.hasOwn(j, "prettier") ? 1 : 0); } catch { process.exit(2); }' "$pkg" && status=0 || status=$?
+            case $status in
+              0) ;;
+              1) error "$pkg has a \"prettier\" key; the baseline .prettierrc.json is the only config" ;;
+              *) error "$pkg could not be read as JSON"; if [ "$pkg" = package.json ]; then root_readable=0; fi ;;
+            esac
           done < <(git ls-files -z -- 'package.json' '**/package.json')
 
           if [ "$MODE" = "full" ]; then
             if [ ! -f package.json ]; then
               error "full mode needs a package.json"
-            else
+            elif [ "$root_readable" = 1 ]; then
               pinned=$(node -p 'const j = require("./package.json"); (j.devDependencies || {}).prettier || ""')
               if [ "$pinned" != "$PRETTIER_VERSION" ]; then
                 error "package.json devDependencies.prettier must be exactly $PRETTIER_VERSION (found '${pinned}')"
