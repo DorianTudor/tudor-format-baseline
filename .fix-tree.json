@@ -1,0 +1,11 @@
+{
+  "protected": [
+    "package.json",
+    "package-lock.json",
+    ".npmrc",
+    ".nvmrc",
+    ".prettierrc.json",
+    ".prettierignore",
+    "scripts/**"
+  ]
+}
